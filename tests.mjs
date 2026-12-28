@@ -5,7 +5,18 @@ import {gunzipSync} from 'node:zlib'
 import {scenario,coordinates,project,invert,height,flood,format,pathways} from './public/model.mjs'
 import {locations,models,compare,summarize,checkSample,climateUrl} from './public/grid.mjs'
 import {observed,sources,review} from './public/sources.mjs'
-import {nearest} from './public/model.mjs'
+import {nearest,comparison} from './public/model.mjs'
+test('What if compares one intact Table 9.10 range, including both edges',()=>{
+ for(const [sea,relation,peak,lo,hi] of [
+   [0,'Below',1.5,2,3],[1.9,'Below',1.5,2,3],[2,'Within',1.5,2,3],
+   [3,'Within',1.5,2,3],[4,'Within',2,2,6],[6,'Within',2,2,6],
+   [6.1,'Within',3,4,10],[11,'Above',3,4,10],[11.1,'Below',4,12,16],
+   [12,'Within',4,12,16],[17,'Above',4,12,16],[18,'Below',5,19,22],
+   [20,'Within',5,19,22],[22,'Within',5,19,22],[22.1,'Above',5,19,22],
+   [25,'Above',5,19,22],[69.9,'Above',5,19,22]
+ ])assert.deepEqual(comparison(sea),{relation,peak,lo,hi})
+ assert.match(sources.commitment[0],/B\.5\.4/)
+})
 test('NOAA station trend is nearby, historical and independent',()=>{
  const {stations}=JSON.parse(readFileSync('public/gauges.json'))
  assert.equal(nearest(stations,39.74,-104.98),null)
@@ -37,8 +48,8 @@ test('AR6 Table 9.9 and SPM.1 · estimates, ranges and reference periods',()=>{
 })
 test('tail, ice and surge replace or add exactly once',()=>{
  assert.equal(scenario(2100,5,0,0).level,1.6)
- assert.deepEqual(scenario(2100,6,0,12),{level:82,sea:70,warm:null,range:null})
- assert.equal(scenario(2100,7,3,1).level,4)
+ assert.deepEqual(scenario(2100,'ice',0,12),{level:82,sea:70,warm:null,range:null})
+ assert.equal(scenario(2100,'manual',3,1).level,4)
 })
 test('projection, address and malformed input',()=>{
  assert.equal(coordinates('1600 Pennsylvania Ave'),null)
@@ -109,4 +120,83 @@ test('four real samples have 20 paired changes and valid windows',()=>{
    grid.periods[1][0][0]=null
    assert.throws(()=>checkSample(grid))
  }
+})
+import {projection,wrap,coastPoints,coastPixels,coastGrid,centerDistance} from './public/globe.mjs'
+test('fractional coast cells wrap at the date line and preserve gaps',()=>{
+ const grid=new DataView(new ArrayBuffer(4320*2160*2))
+ for(let j=1070;j<1090;j++){
+   grid.setUint16(2*(j*4320+4319),42,true)
+   grid.setUint16(2*(j*4320),65535,true)
+ }
+ for(const z of [3.5,4.8,5.99,6,7.9]){
+   const view={lat:0,lon:180,z,w:500,h:360},p=projection(view)
+   const out=coastGrid(grid,view,p)
+   assert.equal(out[180*500+249],42)
+   assert.equal(out[180*500+250],0)
+   assert.ok(centerDistance(p)>0)
+ }
+})
+test('distance bar uses the center latitude, halving per Mercator zoom',()=>{
+ const m=(lat,z)=>centerDistance(projection({lat,lon:179.999,z,w:320,h:568}))
+ assert.ok(Math.abs(m(0,18)-23.859)<.01)
+ assert.ok(Math.abs(m(60,17)-m(0,18))<.001)
+})
+import {scale,position} from './public/model.mjs'
+test('ordered stops, all tenths, dates, surge and exact envelope values',()=>{
+ for(const year of [2050,2100]){
+   const values=scale(year)
+   assert.deepEqual(values.slice(5,12),[1.6,1.98,2,3,4,4.82,5])
+   assert.equal(values.at(-1),69.9)
+   for(const [i,v] of values.entries()){
+     assert.equal(position(values,v),i)
+     assert.equal(scenario(year,i,0,.5).level,v+.5)
+     if(i)assert.ok(v>values[i-1]&&v-values[i-1]<=5)
+     if(i>=5)assert.equal(scenario(year,i,0,0).warm,null)
+   }
+   for(let i=0;i<=699;i++)assert.equal(scenario(year,'manual',i/10,0).level,i/10)
+ }
+})
+test('coast cell centers wrap, retain smallest threshold and skip back face and missing',()=>{
+ const raw=new ArrayBuffer(4320*2160*2)
+ const cell=(x,dm)=>new DataView(raw).setUint16((1080*4320+x)*2,dm,true)
+ cell(0,32);cell(1,31);cell(4319,700);cell(2160,1);cell(3400,65535)
+ const points=coastPoints(raw)
+ for(const lon of [180,-180,0]){
+   const view={lat:0,lon,z:0,w:800,h:650},p=projection(view)
+   const pixels=coastPixels(points,view,p)
+   assert.deepEqual([...pixels.filter(Boolean)],lon?[700,31]:[1])
+ }
+ cell(1,701)
+ assert.throws(()=>coastPoints(raw))
+})
+import {rankPlaces} from './public/places.mjs'
+test('globe, blend and Mercator pick through the date line',()=>{
+ for(const z of [0,1,2,3,3.5,4,4.5,5,5.99,6,7,12,14.5,18]){
+   for(const lat of [-72,0,52]){
+     const p=projection({lat,lon:179.99999,z,w:900,h:640})
+     const [a,b]=p.pick(42,-20)
+     assert.ok(b<0)
+     const [x,y]=p.position(a,b)
+     assert.ok(Math.hypot(x-42,y+20)<.5)
+     assert.ok(Math.abs(p.pick(0,0)[0]-lat)<1e-6)
+   }
+ }
+ const p=projection({lat:0,lon:0,z:0,w:800,h:600})
+ assert.equal(p.pick(p.radius+1,0),null)
+ assert.equal(p.position(0,120),null)
+ assert.ok(Math.abs(p.pick(p.radius/2,0)[1]-30)<1e-8)
+ assert.ok(Math.abs(p.pick(0,-p.radius/2)[0]-30)<1e-8)
+ assert.equal(wrap(-181),179)
+})
+test('rank common rows, tie midpoints, exclusions and priorities',()=>{
+ const data={hazards:[{id:'x'},{id:'y'}],places:[
+  ['b',1,3],['a',3,1],['c',1,3],['d',null,0]
+ ].map(([id,x,y])=>({id,values:{x,y}}))}
+ const both=rankPlaces(data,{x:1,y:1})
+ assert.deepEqual(both.map(r=>[r.place.id,r.rank]),[['a',1],['b',1],['c',1]])
+ assert.equal(both[1].ranks.x,25)
+ assert.equal(rankPlaces(data,{x:2,y:1})[0].place.id,'b')
+ assert.equal(rankPlaces(data,{x:1,y:3})[0].place.id,'a')
+ assert.equal(rankPlaces(data,{x:0,y:1})[0].place.id,'d')
+ assert.deepEqual(rankPlaces(data,{x:0,y:0}),[])
 })
