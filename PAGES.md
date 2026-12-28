@@ -3,11 +3,20 @@
 PRs into main run tests. Each push to main (including a merge)
 runs them again. A separate job checks out the same commit and
 uploads only `public/` after success. It serializes releases and
-rejects stale heads. No previews, PR artifacts or shared cache.
+rejects stale heads. PR tests have no Cloudflare secrets or deployment
+step. There are no PR artifacts or shared cache.
+
+The intended Direct Upload project is `climate-atlas`. Its assigned
+address is [Climate Atlas](https://climate-atlas-6cp.pages.dev/).
+This link identifies the target and does not confirm a release.
+Before merging, check the two repository variables below. A passing
+push to main can publish all 19 app files, including the globe image,
+coast and hazard grids, city data and sample values. Review the
+[credits](README.md#credits-and-reuse) and noncommercial limits first.
 
 ## Enable once, only when ready for a public site
 
-1. Review all public assets and source licences. Create a **Pages Direct
+1. Review all public assets and source licences. If needed, create a **Pages Direct
    Upload** project on the Free plan. Leave Git disconnected and skip
    build hooks. Choose one way to create the project.
 
@@ -33,9 +42,11 @@ rejects stale heads. No previews, PR artifacts or shared cache.
    See [Cloudflare Direct Upload](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
 3. In GitHub Settings → Secrets and variables → Actions, set repository
    secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (32 hex digits).
-   Set repository variables `CLOUDFLARE_PAGES_PROJECT` (exact name) and
-   `CLOUDFLARE_PAGES_URL` (https://NAME.pages.dev without a trailing slash,
-   including any assigned suffix). Keep credentials out of Git and logs.
+   Set repository variables `CLOUDFLARE_PAGES_PROJECT` to `climate-atlas` and
+   `CLOUDFLARE_PAGES_URL` to the exact assigned HTTPS address above without
+   the trailing slash. The upload step checks the project's subdomain,
+   production branch and absence of a Git source against Cloudflare.
+   Keep credentials out of Git and logs.
 4. Until configured, the main publish job fails explicitly. The next
    passing main push can make the site public. Check Actions and open the
    production URL. The job compares the homepage and app module with the

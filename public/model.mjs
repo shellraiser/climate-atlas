@@ -6,9 +6,31 @@ export const pathways = [
  ['High','SSP3-7.0',[.22,.18,.27],[.68,.55,.90],[2.1,1.7,2.6],[3.6,2.8,4.6]],
  ['Very high','SSP5-8.5',[.23,.20,.29],[.77,.63,1.01],[2.4,1.9,3],[4.4,3.3,5.7]]
 ]
+// Table 9.10, in order of peak warming. Metres over 2,000 years.
+export const commitments=[
+ {peak:1.5,lo:2,hi:3},{peak:2,lo:2,hi:6},{peak:3,lo:4,hi:10},
+ {peak:4,lo:12,hi:16},{peak:5,lo:19,hi:22}
+]
+export function comparison(sea){
+ // Choose one published range. In overlaps and ties show the lower peak.
+ const distance=({lo,hi})=>Math.max(lo-sea,sea-hi,0)
+ const row=commitments.reduce((a,b)=>distance(b)<distance(a)?b:a)
+ return {...row,relation:sea<row.lo?'Below':sea>row.hi?'Above':'Within'}
+}
+// Each stop gets equal track space, including the five emissions pathways.
+export const stops=[1.6,1.98,2,3,4,4.82,5,6,7,8,9,10,12,14,15,16,18,20,22,25,30,35,40,45,50,55,60,65,69.9]
+export function scale(year){
+ return [...pathways.map(row=>row[year===2050?2:3][0]),...stops]
+}
+export function position(values,sea){
+ const i=values.findIndex(v=>v>=sea)
+ if(i<0)return values.length-1
+ if(!i)return 0
+ return i-1+(sea-values[i-1])/(values[i]-values[i-1])
+}
 export function scenario(year,index,manual,surge) {
  const row=pathways[index], t=year===2050?2:3
- const sea=year===0?0:index<5?row[t][0]:index===5?1.6:index===6?70:manual
+ const sea=year===0?0:row?row[t][0]:index==='ice'?70:index==='manual'?manual:stops[index-pathways.length]
  return {sea,level:sea+surge,range:year&&row?row[t]:null,warm:year&&row?row[t+2]:null}
 }
 export function coordinates(value){

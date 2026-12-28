@@ -4,11 +4,10 @@ import {execFileSync} from 'node:child_process'
 
 // Review every new public filename before allowing it into a release.
 const required = 'index.html style.css app.mjs grid.mjs map.mjs model.mjs signals.mjs sources.mjs gauges.json samples.json ocean.bin'.split(' ')
-const extended = 'coasts.bin earth.jpg globe.mjs places.json places.mjs hazards.mjs risks.bin risks.mjs'.split(' ')
+required.push('coasts.bin', 'earth.jpg', 'globe.mjs', 'places.json', 'places.mjs', 'hazards.mjs', 'risks.bin', 'risks.mjs')
 assert(lstatSync('public').isDirectory())
 const files = readdirSync('public')
-const expected = files.some(name => extended.includes(name)) ? required.concat(extended) : required
-assert.deepEqual(files.sort(), expected.sort(), 'Unexpected or missing public files')
+assert.deepEqual(files.sort(), required.sort(), 'Unexpected or missing public files')
 for (const name of files) {
   const path = 'public/' + name
   const stat = lstatSync(path)

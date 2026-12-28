@@ -10,58 +10,193 @@
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header><div class="wrap">
-<h1><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-<circle cx="18" cy="18" r="16"/><ellipse cx="18" cy="18" rx="8" ry="16"/><path d="M3 14Q18 8 33 14M3 21Q18 15 33 21M6 28Q18 22 30 28"/></svg>Climate Atlas</h1>
-<nav><a href="#local">Local signals</a><a href="#sources">Sources</a>
-<select id="units" aria-label="Units"><option>Metric</option><option>US</option></select></nav>
-</div></header>
-<main class="wrap">
-<section class="search">
-<div><form id="search"><input id="query" required maxlength="180" placeholder="Street address, landmark or lat, lon" aria-label="Address or coordinates" autocomplete="off"><button>Find</button></form>
-<small>Find sends text to Photon · © <a data-ref="osm">OpenStreetMap</a>. Coordinates skip search. Tiles share area with EOX, USGS or AWS. No address log here.</small>
-<div id="matches" aria-live="polite"></div></div>
-<div id="places" aria-label="Sample places"></div>
-</section>
-<div class="layout">
-<section class="card mapcard">
-<div class="bar"><div><h2 id="place"></h2><small id="coords"></small></div>
-<select id="layer" aria-label="Map layer"><option>Satellite</option><option>US aerial</option></select></div>
+<main>
+<section id="scene" aria-label="Explore Earth">
 <div id="map">
-<canvas id="base"></canvas><canvas id="water" tabindex="0" aria-label="Click, drag or use arrow keys to move pin"></canvas>
-<div class="cross"></div>
-<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><span id="scale"></span></div>
-<div class="tag" id="imagery"></div>
-<span class="tag bottom"><span id="credit"><a data-ref="eox">Sentinel-2 cloudless – https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020) · <a data-ref="license">CC BY-NC-SA 4.0</a></span><span id="aerial"><a data-ref="usgs">USGS The National Map · Imagery Only</a> · dates vary</span></span>
+<canvas id="base"></canvas><canvas id="water" tabindex="0" aria-label="Earth. Drag to pan, tap to select. Arrow keys pan, Enter picks center, plus and minus zoom, Home resets."></canvas>
+<div id="pin" hidden></div>
+<div id="riskMark" hidden aria-hidden="true"></div>
 </div>
-<div class="quick"><label for="quickPath" id="quickLabel"></label><input id="quickPath" type="range" min="0" max="6" value="2" step="1"><div class="ends"><span>Very low emissions</span><span>All land ice</span></div></div>
-<div class="legend"><span>Ocean path</span><span>Low, path unknown</span><span>Missing</span><label><input type="checkbox" checked id="tint"> Shading</label></div>
+<header>
+<h1><svg width="29" height="29" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<circle cx="18" cy="18" r="16"/><ellipse cx="18" cy="18" rx="8" ry="16"/><path d="M3 14Q18 8 33 14M3 21Q18 15 33 21M6 28Q18 22 30 28"/></svg>Climate Atlas</h1>
+
+<div class="search">
+<form id="search"><input id="query" type="search" required maxlength="180" placeholder="Address, place or lat, lon" aria-label="Address, place or coordinates" aria-describedby="privacy" autocomplete="off" spellcheck="false"><button>Find</button></form>
+<div id="suggest" hidden>
+<small id="privacy">Find sends text to Photon · © <a data-ref="osm">OpenStreetMap</a>. Coordinates skip search. Map areas go to EOX, USGS or AWS. Climate fit asks before sending rounded pins to Open-Meteo. Providers may log requests. No saved history here.</small>
+<div id="matches" aria-live="polite"></div>
+<div id="places" aria-label="Sample places"></div>
+</div></div>
+<nav><button id="risk">Hazards</button><button id="rank">Where to move</button><button id="info">Sources</button></nav>
+</header>
+<div class="zoom">
+<button id="home" aria-label="Home · whole Earth" title="Whole Earth"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg></button>
+<button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button>
+</div>
+<section id="world" aria-label="Global sea rise">
+<div class="bar seaTop"><div class="seaTitle">Sea <b id="worldLevel"></b></div>
+<div class="ruler" title="Approximate distance at map center"><span id="scale"></span><span id="distance"></span></div>
+<button id="worldUnits"></button></div>
+<input type="range" id="worldPath" min="0" step=".001" aria-label="Global sea rise" aria-describedby="worldKey">
+<div class="bar"><div id="worldKey"><span id="coastKey" role="status">Loading coast grid…</span></div>
+<label class="tint"><input type="checkbox" checked id="tint">Shade</label></div>
+<div class="bar presets"><button id="baseline">Baseline</button><button id="worldIce">All land ice</button><span id="worldLabel"></span></div>
+</section>
+<button id="show" hidden>Pin details</button>
+<div id="imagery" role="status"></div>
+<footer><a id="nasa" data-ref="marble">NASA Blue Marble · 2004</a>
+<span id="credit" hidden><a data-ref="eox">Sentinel-2 cloudless</a> by EOX IT Services GmbH (modified Copernicus Sentinel data 2020) · <a data-ref="license">CC BY-NC-SA 4.0</a></span><span id="aerial" hidden><a data-ref="usgs">USGS The National Map · Imagery Only</a> · dates vary</span>
+<span id="enlarged" hidden></span>
+<span id="creator">Created by shellraiser · <a href="https://github.com/shellraiser/climate-atlas" target="_blank" rel="noopener noreferrer" aria-label="Climate Atlas on GitHub">GitHub</a></span>
+<span id="disclosure">Picking or zooming shares map areas with EOX, USGS or AWS</span></footer>
+</section>
+<aside id="sheet" aria-label="Details" hidden>
+<div class="head"><div><h2 id="place" aria-live="polite"></h2><small id="coords"></small></div><button id="close" aria-label="Close details">×</button></div>
+<div id="scroll">
+<div id="moveTools" hidden>
+<label for="country">Country</label>
+<select id="country" disabled><option>Loading countries…</option></select>
+<small id="scope"></small>
+<div class="fitBox">
+<h3>Home climate fit</h3>
+<div id="reference"></div>
+<button id="findHome">Find address</button>
+<button id="philly">Philadelphia, PA</button>
+<small>Or tap the map. City Hall has a built-in sample.</small>
+</div>
+</div>
+<div class="quick" id="quick" hidden>
+<label for="quickPath" id="quickLabel"></label>
+<input id="quickPath" aria-label="Quick sea level" type="range" min="0" step=".001">
+<div class="ends"><span>Emissions</span><span>Ice risks</span><span class="testEnd"></span></div>
+</div>
+<section id="fit" hidden aria-label="Climate fit">
+<div class="fitBox">
+<h3>Climate fit</h3>
+<div id="fitStatus" role="status"></div>
+<div id="fitHome"></div>
+</div>
+<details id="limits"><summary>Edit limits and priorities</summary>
+<small>Example limits only. Give each measure 0–3 votes. Zero skips it.</small>
+<div id="fields"></div>
+<button id="defaults">Reset examples</button>
+</details>
+<div id="timeline"></div>
+<details><summary>How climate fit works</summary>
+<p>Each year gets one check per chosen limit. Heat, precipitation and dry spells must stay at or below your limit. Cold must stay at or above it. Dry days have less than 1 mm precipitation. Runs reset each January.</p>
+<p>Fit = 100 × votes for checks met ÷ all possible votes across ten years and two models. Higher fits better. This is not a probability. Ranges show the two model results, not all uncertainty.</p>
+<p>Example planning bands before rounding: 80 or more · Stay, 50 to under 80 · Prepare, below 50 · Consider moving. Stay becomes Prepare if model bands differ or any chosen limit fails at least half the checks. The biggest weighted shortfall comes first.</p>
+<p>These are prompts, not safety ratings. Check local floods, sea rise, wildfire, smoke, humidity, health needs, insurance and costs before deciding. Neither sea controls nor AMOC scenarios affect fit. City ranks use separate data.</p>
+<p><a data-ref="climate">Open-Meteo Climate</a> · CMIP6 HighResMIP, EC-Earth3P-HR and MRI-AGCM3-2-S, near RCP8.5, downscaled to about 10 km. Modeled past, not observations. Overlapping decades end by 2049 for common coverage. No single-year or property forecasts.</p>
+</details>
+<button id="backRank">Where to move</button>
+</section>
+<div id="centerRisks" hidden>
+<small>Drag Earth to compare regions at the white ring. Pick a pin to hold a place.</small>
+<div id="riskPanel">
+<label for="amoc">Atlantic Meridional Overturning Circulation (AMOC)</label>
+<div class="bar"><select id="amoc"></select><button id="riskReset">Reset</button></div>
+<div id="atlantic" hidden>
+<svg viewBox="0 0 288 132" role="img" aria-labelledby="flowTitle flowDesc">
+<title id="flowTitle">Atlantic circulation · schematic</title>
+<desc id="flowDesc"></desc>
+<defs>
+<g id="basin">
+ <path fill="none" stroke="#b6ecff" stroke-opacity=".13" d="M0 25H141M0 50H141M0 75H141M35 0V88M70 0V88M105 0V88"/>
+ <path fill="#476775" stroke="#83a2a7" stroke-width=".7" d="M0 0H26L22 9L30 13L34 8L43 19L35 20L38 24L29 27L26 34L20 38L24 48L18 42L9 42L6 50L16 57L21 62L15 62L0 49Z
+ M47 0H79L72 9L64 12L57 21L52 16Z M84 11L91 10L90 14L83 14Z
+ M141 0H116L103 15L110 13L115 8L113 17L101 21L96 26L100 30L92 31L91 38L100 37L104 32L110 36L118 33L127 38H141Z
+ M95 17L98 24L92 24Z M88 21L91 19V23L88 24Z
+ M141 42L116 44L105 40L91 42L81 53L84 62L98 63L102 72L100 80L105 88H121L125 75L137 62L130 62L119 46L141 48Z
+ M21 62L31 58L42 63L45 68L57 72L48 84L46 88H31L33 79L24 74Z"/>
+ <g fill="white" font-size="11" font-weight="600">
+  <text x="5" y="32">US</text><text x="101" y="27">Europe</text><text x="93" y="57">Africa</text>
+ </g>
+</g>
+<g id="currents" fill="none" stroke-linecap="round">
+ <path stroke="#ffb060" d="M63 83C64 59 25 61 33 41S68 36 77 18"/>
+ <path stroke="#6edaff" d="M52 24C36 40 48 48 63 55S75 71 74 81"/>
+</g>
+<g id="tips">
+ <path fill="#ffb060" d="M80 12L68 20L79 25Z"/>
+ <path fill="#6edaff" d="M73 87L69 76L80 77Z"/>
+</g>
+</defs>
+<g fill="white" text-anchor="middle" font-size="13" font-weight="700">
+ <text x="71" y="16">Normal flow</text><text id="flowMode" x="217" y="16" fill="#9cf7df"></text>
+</g>
+<g transform="translate(0 21)">
+ <use href="#basin"/>
+ <use href="#currents" stroke-width="5"/>
+ <use href="#tips"/>
+ <g transform="translate(147 0)">
+  <use href="#basin"/>
+  <use id="changedFlow" href="#currents" stroke-width="2"/>
+  <use href="#tips"/>
+ </g>
+</g>
+<text x="10" y="125" fill="#ffbd7b">↑ Warm surface</text>
+<text x="158" y="125" fill="#83deff">↓ Cold deep return</text>
+</svg>
+<small>Atlantic schematic · <b id="heatFlow"></b></small>
+</div>
+<p id="riskNote" aria-live="polite" aria-atomic="true"></p>
+<p id="flowLimits" hidden>Timing, strength and local effects are uncertain. Climate models already allow for weakening. Forecasts stay unchanged to avoid counting it twice. Pink follows the sea slider. Ranks use separate measures.</p>
+<label id="riskLimit" hidden>Show places with evidence for <select id="riskFilter" disabled></select></label>
+<div id="riskBody"></div>
+<details><summary>Hazard sources and limits</summary>
+<p>AMOC carries heat north in the Atlantic. Climate models already allow it to weaken. These comparisons never add heat or water to the map. Pink still shows only the sea slider.</p>
+<p>IPCC expects weakening this century. A collapse could shift tropical rain south, weaken some northern monsoons and dry parts of Europe. No date or odds here.</p>
+<p>Weakening · Nature compares 2091–2100 with 1850–1899. Cooling relative to a warmer model can still leave overall warming. No local seasonal numbers for this case.</p>
+<p>Collapse · One CESM experiment pair compares recovery with collapse under different freshwater inputs. Model years 2400–2499 hold 2100 RCP4.5 forcing fixed. The difference includes the forcing itself. It cannot be added to a forecast. The 5° air averages include sea and land. The source model resolves about 200 km.</p>
+<p>Rain · Monsoon percentages compare 80 model years after freshwater forcing with preindustrial controls. IPCC regions guide the reading. Study boundaries differ. Some coasts in Southeast Asia even get wetter in a separate experiment.</p>
+<p>Sea · Water shifts around the ocean. Some North Atlantic coasts see up to 4 mm/year in 100-year model windows. This is neither a local rate nor a height to add.</p>
+<p>Heat and drought · Both monthly indices must cross the published cutoffs together. Rain SPI ≤ −1 and temperature STI ≥ 1 on a 0.5° grid, standardized series from 1958–2024. Only complete 1981–2020 cells count. This measures unusual months, not heatwaves or soil moisture.</p>
+<p>Storms · Distinct main tracks with US category 3–5 positions inside a 5° box, 1981–2020. Missing winds, uneven records and storms outside the box limit coverage. Boxes vary in area. No landfall odds.</p>
+<p>IPCC fire weather and flooding concern broad regions around 2 °C of warming above 1850–1900 unless stated. Satellite ice losses cover whole ice sheets. These hazards describe separate evidence, not effects attributed to AMOC. Missing data never means safe.</p>
+<div id="riskLinks"></div>
+</details>
+</div></div>
+<div id="rankingRisks" hidden></div>
+<div id="ranking" hidden></div>
+<div id="readings">
+<div class="bar"><label for="units">Units</label><select id="units"><option>Metric</option><option>US</option></select></div>
+<div id="selection">
+<div class="bar"><button id="focusPin">Zoom to pin</button><select id="layer" aria-label="Map layer"><option>Satellite</option><option>US aerial</option></select></div>
+<div class="bar jump"><a href="#local">Local signals ↓</a><a href="#pinRisks">Hazards ↓</a><a href="#scenario">Water scenario ↓</a></div>
+<div class="legend"><span>Ocean path</span><span>Low, path unknown</span><span>Missing</span></div>
 <div class="bar metrics"><div>Terrain <b id="ground">—</b></div><div>Line − terrain <b id="depth">—</b></div><div>Flood depth <b>Unknown</b></div></div>
 <p id="finding" aria-live="polite"></p>
-<small>Illustration only. Local sea and terrain zeros may differ by metres. Unshaded land can flood. Tap, drag or use arrows to refine.</small>
+<small>Illustration only. Local sea and terrain zeros may differ by metres. Unshaded land can flood. Tap to refine. Arrows pan. Enter picks the center.</small>
 <div class="bar foot"><span><a data-ref="aws">Mapzen / AWS</a> · <a data-ref="ocean">Natural Earth</a> · <span id="grid"></span></span><button id="retry">Retry map</button></div>
-</section>
-<section class="card panel">
-<div class="eyebrow">01 &nbsp; / &nbsp; Water scenario</div>
+
+<section id="pinRisks" class="panel"><h2>Regional hazards</h2></section>
+<section id="scenario" class="panel">
+<div class="eyebrow">Water scenario</div>
 <div class="segments" id="years">
 <button value="0">Baseline</button><button value="2050">2050</button><button value="2100">2100</button></div>
 <div class="bar"><h2 id="name"></h2><span id="ssp"></span></div>
-<label for="path">Global emissions → ice extremes</label>
-<input type="range" id="path" min="0" max="6" value="2" step="1">
-<div class="ends"><span>Very low</span><span>All ice</span></div>
+<label for="path" id="pathLabel"></label>
+<input type="range" aria-label="Sea level" id="path" min="0" step=".001">
+<div class="ends"><span>Emissions</span><span>Ice risks</span><span class="testEnd"></span></div>
 <div class="modes"><button id="custom">Manual level</button><button id="ice">All land ice</button></div>
-<div id="manualBox" hidden><label for="manual">Test level <output id="manualOut"></output></label><input type="range" min="0" max="70" step=".1" value="5" id="manual"></div>
+<div id="manualBox" hidden>
+<label for="manual">Fine tune sea level · <output id="manualOut"></output></label>
+<div class="bar"><button id="less" aria-label="Lower sea level">−</button>
+<input type="range" min="0" max="69.9" step=".1" id="manual">
+<button id="more" aria-label="Raise sea level">+</button></div>
+</div>
 <div class="readout"><span id="type"></span><strong id="level"></strong><div id="range"></div></div>
 <p id="note"></p>
 <div id="heat"></div>
-<div class="storm"><label for="surge">Add storm surge <output id="surgeOut"></output></label>
+<div class="storm"><label for="surge">Storm surge · pin only <output id="surgeOut"></output></label>
 <input id="surge" type="range" min="0" max="12" step=".1" value="0">
 <small>Manual addition only. No tide, waves or joint odds.</small></div>
 <a id="basis" data-ref="sea">IPCC AR6 · Table 9.9</a>
 </section>
-</div>
 <section class="card wide" id="local">
-<div class="eyebrow">02 &nbsp; / &nbsp; Local signals</div>
+<div class="eyebrow">Local signals</div>
 <h2>What could change near the pin?</h2>
 <p id="gauge"></p>
 <p>High-emissions climate runs, independent of the water slider. Modelled 2000–09 → 2040–49. Each number averages ten annual values. The spread covers two changes, not all uncertainty. A single model has no spread.</p>
@@ -76,9 +211,11 @@
 <input type="range" id="stressValue" aria-label="Manual magnitude"><p id="effect"></p>
 </details>
 </section>
-<section class="card wide">
-<div class="eyebrow">03 &nbsp; / &nbsp; Evidence · reviewed 28 Dec 2026</div>
+</div><section id="evidence" class="wide">
+<div class="eyebrow">Evidence · reviewed 28 Dec 2026</div>
 <h2>Observations and limits</h2>
+<p>Pink marks newly reached low coasts below zoom 8. Small changes may be invisible. The bar by Z measures distance at map center. At Z8, terrain takes over. At Z12, a visible pin gets a reading. Surge applies only to that reading. Shading follows global sea alone.</p>
+<p><a data-ref="etopo">NOAA ETOPO 2022</a> and <a data-ref="natural">Natural Earth</a> give a rough grid. Pink needs a low path to the ocean and more than half a block of newly reached land. Dots may overstate extent. EGM2008 heights only approximate mean sea level. Ice stays fixed even in the all-ice test. Pink may preview Z8–9 while terrain loads.</p>
 <p id="obs"></p>
 <p>Global observations above 1850–1900. <a data-ref="igcc">IGCC 2025</a> uses a full decade. <a data-ref="wmo">WMO COP31</a> covers part of 2026. Neither sets the slider.</p>
 <details open><summary>How to read the shoreline</summary>
@@ -91,6 +228,5 @@
 </details>
 <details id="sources"><summary>Sources, dates and methods</summary><div id="registry"></div></details>
 </section>
-</main>
-<p class="wrap">Created by shellraiser · <a href="https://github.com/shellraiser/climate-atlas" target="_blank" rel="noopener noreferrer" aria-label="Climate Atlas on GitHub">GitHub</a></p>
+</div></div></aside></main>
 </body></html>
