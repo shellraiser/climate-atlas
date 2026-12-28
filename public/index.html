@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Climate Atlas · Explore a place</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="data:,">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header><div class="wrap">
+<h1><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<circle cx="18" cy="18" r="16"/><ellipse cx="18" cy="18" rx="8" ry="16"/><path d="M3 14Q18 8 33 14M3 21Q18 15 33 21M6 28Q18 22 30 28"/></svg>Climate Atlas</h1>
+<nav><a href="#local">Local signals</a><a href="#sources">Sources</a>
+<select id="units" aria-label="Units"><option>Metric</option><option>US</option></select></nav>
+</div></header>
+<main class="wrap">
+<section class="search">
+<div><form id="search"><input id="query" required maxlength="180" placeholder="Street address, landmark or lat, lon" aria-label="Address or coordinates" autocomplete="off"><button>Find</button></form>
+<small>Find sends text to Photon · © <a data-ref="osm">OpenStreetMap</a>. Coordinates skip search. Tiles share area with EOX, USGS or AWS. No address log here.</small>
+<div id="matches" aria-live="polite"></div></div>
+<div id="places" aria-label="Sample places"></div>
+</section>
+<div class="layout">
+<section class="card mapcard">
+<div class="bar"><div><h2 id="place"></h2><small id="coords"></small></div>
+<select id="layer" aria-label="Map layer"><option>Satellite</option><option>US aerial</option></select></div>
+<div id="map">
+<canvas id="base"></canvas><canvas id="water" tabindex="0" aria-label="Click, drag or use arrow keys to move pin"></canvas>
+<div class="cross"></div>
+<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><span id="scale"></span></div>
+<div class="tag" id="imagery"></div>
+<span class="tag bottom"><span id="credit"><a data-ref="eox">Sentinel-2 cloudless – https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020) · <a data-ref="license">CC BY-NC-SA 4.0</a></span><span id="aerial"><a data-ref="usgs">USGS The National Map · Imagery Only</a> · dates vary</span></span>
+</div>
+<div class="quick"><label for="quickPath" id="quickLabel"></label><input id="quickPath" type="range" min="0" max="6" value="2" step="1"><div class="ends"><span>Very low emissions</span><span>All land ice</span></div></div>
+<div class="legend"><span>Ocean path</span><span>Low, path unknown</span><span>Missing</span><label><input type="checkbox" checked id="tint"> Shading</label></div>
+<div class="bar metrics"><div>Terrain <b id="ground">—</b></div><div>Line − terrain <b id="depth">—</b></div><div>Flood depth <b>Unknown</b></div></div>
+<p id="finding" aria-live="polite"></p>
+<small>Illustration only. Local sea and terrain zeros may differ by metres. Unshaded land can flood. Tap, drag or use arrows to refine.</small>
+<div class="bar foot"><span><a data-ref="aws">Mapzen / AWS</a> · <a data-ref="ocean">Natural Earth</a> · <span id="grid"></span></span><button id="retry">Retry map</button></div>
+</section>
+<section class="card panel">
+<div class="eyebrow">01 &nbsp; / &nbsp; Water scenario</div>
+<div class="segments" id="years">
+<button value="0">Baseline</button><button value="2050">2050</button><button value="2100">2100</button></div>
+<div class="bar"><h2 id="name"></h2><span id="ssp"></span></div>
+<label for="path">Global emissions → ice extremes</label>
+<input type="range" id="path" min="0" max="6" value="2" step="1">
+<div class="ends"><span>Very low</span><span>All ice</span></div>
+<div class="modes"><button id="custom">Manual level</button><button id="ice">All land ice</button></div>
+<div id="manualBox" hidden><label for="manual">Test level <output id="manualOut"></output></label><input type="range" min="0" max="70" step=".1" value="5" id="manual"></div>
+<div class="readout"><span id="type"></span><strong id="level"></strong><div id="range"></div></div>
+<p id="note"></p>
+<div id="heat"></div>
+<div class="storm"><label for="surge">Add storm surge <output id="surgeOut"></output></label>
+<input id="surge" type="range" min="0" max="12" step=".1" value="0">
+<small>Manual addition only. No tide, waves or joint odds.</small></div>
+<a id="basis" data-ref="sea">IPCC AR6 · Table 9.9</a>
+</section>
+</div>
+<section class="card wide" id="local">
+<div class="eyebrow">02 &nbsp; / &nbsp; Local signals</div>
+<h2>What could change near the pin?</h2>
+<p id="gauge"></p>
+<p>High-emissions climate runs, independent of the water slider. Modelled 2000–09 → 2040–49. Each number averages ten annual values. The spread covers two changes, not all uncertainty. A single model has no spread.</p>
+<div class="actions"><button class="primary" id="load">Load local models</button><button id="air">Check air now</button></div>
+<small>These buttons send rounded coordinates to Open-Meteo. Free requests are limited.</small>
+<p id="status" role="status"></p><div id="signals"></div>
+<p id="aq" role="status">Air quality and smoke · future levels unknown.</p>
+<small><a data-ref="climate">Open-Meteo Climate v1</a> · EC-Earth3P-HR and MRI-AGCM3-2-S, near RCP8.5, roughly 10 km downscaled. <a data-ref="cams">CAMS Global via Open-Meteo</a> · ~45 km, 3-hour inputs. Forecast, no station reading.</small>
+<details><summary>Try one extreme at a time</summary>
+<p>Choose an input to compare against the earlier model mean. These are invented tests. Nothing here predicts damage or how often events meet.</p>
+<select aria-label="Stress test" id="stress"><option>Wind maximum</option><option>Hottest day</option><option>Wettest day</option><option>Dry spell</option><option>Fire-weather screen days</option><option>Smoke particles · PM₂.₅</option></select>
+<input type="range" id="stressValue" aria-label="Manual magnitude"><p id="effect"></p>
+</details>
+</section>
+<section class="card wide">
+<div class="eyebrow">03 &nbsp; / &nbsp; Evidence · reviewed 28 Dec 2026</div>
+<h2>Observations and limits</h2>
+<p id="obs"></p>
+<p>Global observations above 1850–1900. <a data-ref="igcc">IGCC 2025</a> uses a full decade. <a data-ref="wmo">WMO COP31</a> covers part of 2026. Neither sets the slider.</p>
+<details open><summary>How to read the shoreline</summary>
+<p>Blue needs a low path to negative terrain inside a coarse ocean mask. It includes existing water. Amber can include inland basins or paths beyond the grid. Gray gaps block paths. Colors can change with zoom. Heights can include seabed, trees or buildings.</p>
+<p>No matched vertical datum, local tides, land motion, drainage, levees, waves, erosion or river flow. Height errors can exceed projected rise. <a data-ref="datum">Nature 2026</a> explains the reference problem. Check <a data-ref="nasa">NASA regional projections</a> and <a data-ref="noaa">NOAA coastal maps</a> for local context. Never use this for safety or property decisions.</p>
+</details>
+<details><summary>Regional extremes and ice uncertainty</summary>
+<p>IPCC finds stronger peak winds in the most intense tropical cyclones globally and more intense heavy rain with warming (high confidence). Neither gives a house wind speed or flood depth. Drought or fire weather increases in parts of western North America, the Mediterranean and Australia. Local fuel, ignition, smoke transport and vulnerability remain unknown.</p>
+<p>Use <a data-ref="regional">Copernicus regional ensembles</a> to compare regions. See <a data-ref="extremes">IPCC extremes</a> and <a data-ref="regions">regional drivers</a>. <a data-ref="antarctic">2026 Antarctic modelling</a> supports continued mass loss with uncertain magnitude. Antarctica is already part of sea-level totals.</p>
+</details>
+<details id="sources"><summary>Sources, dates and methods</summary><div id="registry"></div></details>
+</section>
+</main>
+</body></html>
