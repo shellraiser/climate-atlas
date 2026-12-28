@@ -7,12 +7,27 @@ rejects stale heads. No previews, PR artifacts or shared cache.
 
 ## Enable once, only when ready for a public site
 
-1. Review all public assets and source licences. In Cloudflare Workers &
-   Pages create a **Pages Direct Upload** project on the Free plan.
-   Use production branch `main`. For an empty project use
-   `./node_modules/.bin/wrangler pages project create NAME --production-branch=main`
-   after local authentication. Do not connect Git, add build hooks or
-   upload a folder in the dashboard. Confirm the assigned pages.dev URL.
+1. Review all public assets and source licences. Create a **Pages Direct
+   Upload** project on the Free plan. Leave Git disconnected and skip
+   build hooks. Choose one way to create the project.
+
+   - **Website only.** In Workers & Pages, choose **Create application**.
+     Under Pages, choose **Get started** → **Drag and drop your files**.
+     Name the project. If Cloudflare requires an upload, make a fresh
+     folder outside the repository containing only a harmless `index.html`
+     saying “Coming soon”. Check for hidden files before dropping the
+     folder. **Deploy site makes this placeholder public.** Never upload
+     the repository, the app or `public/` here. GitHub Actions handles
+     the app after tests pass.
+   - **Empty project.** With dependencies installed and Wrangler signed in,
+     run `./node_modules/.bin/wrangler pages project create NAME --production-branch=main`
+     using your chosen name. This uploads no files.
+
+   Keep the exact project name and assigned HTTPS address, including
+   any suffix. The production branch must be `main`. Direct Upload has
+   no dashboard branch selector. If the branch differs, stop before
+   releasing and see [Cloudflare's Direct Upload guide](https://developers.cloudflare.com/pages/get-started/direct-upload/).
+
 2. Create a custom token limited to that account, **Account → Cloudflare
    Pages → Edit**. This can edit other Pages projects in the account.
    See [Cloudflare Direct Upload](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).

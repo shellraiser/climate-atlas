@@ -1,44 +1,138 @@
 # Climate Atlas
 
-Explore how a water line crosses terrain near a pin. Compare climate models, nearby US tide gauges and a current air forecast. For noncommercial exploration only. Never use the colors to decide safety, property value or insurance.
+Pick a place and see where a higher sea could reach low ground.
+Compare nearby tide records, climate models and today's air forecast.
 
-![Liberty Island in USGS aerial imagery with a 2100 global scenario](evidence/liberty.png)
+**For noncommercial exploration only.** Never use this map to decide
+safety, property value or insurance. Flood depth is unknown.
 
-## Run
+![Liberty Island with blue ocean paths beside the 2100 water controls](evidence/map-desktop.png)
 
-From the repository root, serve only the public directory.
+*Local map · Liberty Island · 28 December 2026. The intermediate scenario
+shows a global rise of 0.56 m from 1995–2014. Local rise can differ.*
+
+## Try the map
+
+1. Choose **Liberty Island** or another sample. For other places, enter a
+   landmark, address or coordinates (latitude first) and select **Find**.
+   Check the match. Tap, drag or use the arrow keys to move the pin.
+2. Choose **US aerial** for US detail. Zoom changes the view, but the
+   height grid stays coarse. Toggle **Shading** to see the land underneath.
+3. Compare **Baseline**, **2050** and **2100**. The first five slider
+   stops change emissions. The last two explore an uncertain 2100 ice
+   outcome and all land ice melting with no date. Manual level and surge
+   are separate tests. **Baseline** clears surge.
+4. Scroll to **Local signals**. Liberty Island, Denver Capitol, Badwater Basin
+   and Venice include saved comparisons. **Load local models** requests
+   fresh data. **Check air now** gets a forecast. Neither follows the slider.
+
+<img src="evidence/map-phone.png" width="300" alt="Liberty Island on a phone with shading off and the water slider below the photo">
+
+*Phone · Same pin and scenario, with shading off.*
+
+## Read the colors
+
+| With shading on | What the grid shows |
+| --- | --- |
+| Blue | A low path to the ocean, including existing sea |
+| Amber | Low ground with no confirmed path |
+| Gray | Missing heights |
+
+Ground and sea heights use different reference points. The map can miss
+barriers, drainage and distant paths. Even unshaded land can flood.
+
+The IPCC scenarios describe global sea level. A nearby US tide gauge
+shows past change. The climate models compare 2000–09 with 2040–49
+under high emissions. These short samples can miss local extremes.
+See [methods, dates and sources](METHODS.md).
+
+## Run locally
+
+From the repository root, serve only the app with Python 3.
 
 ```sh
 python3 -m http.server 8040 --bind 127.0.0.1 --directory public
 ```
 
-Open [the local map](http://127.0.0.1:8040/). Use a current browser with Canvas, DecompressionStream and AbortSignal.any. No build, account, key or paid service is needed. Open the map through HTTP, not a file URL.
+Open `http://127.0.0.1:8040/` in a current browser with Canvas,
+DecompressionStream and AbortSignal.any. No build, account or key is needed.
 
-1. Enter an address with its city or postcode. Select a match. Check house numbers carefully. Coordinates use latitude first, within ±85° and ±180°. Tap to center, pan by dragging and releasing, or focus the map and use arrows.
-2. Switch to US aerial for finer US detail. Satellite coverage varies. Zoom spans 12–18. More zoom does not improve the height grid.
-3. Pick baseline, 2050 or 2100. Drag the slider or use arrow keys. Stops 1–5 select emissions pathways. The next stop tests an uncertain 2100 ice outcome. The last tests undated all-land-ice melt. Manual levels and surge are independent inputs. Select baseline to clear surge.
-4. Scroll to local signals. Four samples include saved climate grids. Load models to request a fresh comparison for any pin. Air uses a separate current forecast. Neither follows the sea slider. [Methods and sources](METHODS.md) explain the limits.
+### Privacy and availability
 
-<img src="evidence/venice.png" width="325" alt="Venice on a phone with a separate water slider">
+The app saves no address history. **Find** sends text to
+[Photon](https://github.com/komoot/photon). Coordinates skip that lookup.
+Viewing tiles shares the area with EOX or USGS and AWS. Model and air
+requests send coordinates rounded to two decimals to Open-Meteo.
+Providers may log requests, including visits to source links.
+Use a public landmark for sensitive areas.
 
-## Privacy and availability
+Imagery, heights, search and fresh readings need internet access.
+Free services can throttle requests. Avoid bulk use. Missing tiles can
+leave gaps. Saved climate samples and station summaries remain local.
 
-The app keeps no address log or saved search history. Search text goes directly to [Photon](https://github.com/komoot/photon) on Find. Coordinates skip geocoding. Map tiles disclose areas to EOX or USGS and AWS. Loading models or air sends coordinates rounded to two decimals to Open-Meteo. Data links also contact providers. They receive network metadata and may log requests. Use public samples for sensitive areas.
+## Test and publish
 
-The initial map is a public landmark. Online imagery, elevation, geocoding and fresh readings need internet access. No bulk use. Free endpoints throttle and may change. A missing image may be a blank tile. Missing elevations stay unknown. Local HTML, assessment tables, station summaries and saved climate comparisons work without those providers.
-
-## Verify
-
-Node 24 and Chrome were used. The browser test makes real requests for public places. The last part simulates outages, so failed requests there are expected.
+Use Node 24.22.3 from the repository root.
 
 ```sh
-node --test tests.mjs
-npm install --no-save --no-package-lock playwright-core
-node browser.mjs --screenshots --live-grid
+npm ci --ignore-scripts
+./node_modules/.bin/playwright install chromium --no-shell
+npm test
 ```
 
-Omit --live-grid to avoid two decades of fresh climate queries. Omit --screenshots to preserve existing images. Use the normal Chrome sandbox. The isolated flag exists for disposable, externally isolated test hosts only.
+The [GitHub Actions workflow](.github/workflows/pages.yml) runs static
+checks and unit tests. It also tests the browser at 1280 and 320 pixels.
+Those tests intercept requests, so they cannot check live providers.
 
-## Credits
+Pull requests run tests only. A merge into `main` runs them again.
+After [Cloudflare Pages setup](PAGES.md), a passing push to `main`
+can publish only `public/` through Direct Upload. Missing setup fails
+the publish job. Leave Git disconnected. If the dashboard needs a first
+upload, use a separate folder with only a public “Coming soon” `index.html`.
+Leave all app uploads to GitHub Actions.
 
-US aerial screenshot from [USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer). Venice screenshot overlays terrain on Sentinel-2 cloudless – [https://s2maps.eu](https://s2maps.eu/) by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020). That composite is [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Terrain from [Mapzen via AWS](https://registry.opendata.aws/terrain-tiles/), ocean outlines from Natural Earth. Climate summaries derived from [Open-Meteo](https://open-meteo.com/en/docs/climate-api) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), EC-Earth consortium and MRI Japan. Air from CAMS Global via Open-Meteo. Station trends from NOAA CO-OPS.
+## Preview only · Globe and climate fit
+
+These screens come from a separate local build (`88f44e3`, 28 December
+2026). **This branch runs the local map above.** Its tests and upload
+do not include the preview app.
+
+![Globe beside the country filter set to Japan with 66 sampled places](evidence/preview-country.png)
+
+*Where to move · Japan has 66 of 3,088 sampled places. City comparisons
+use 2040–59 projections under SSP2-4.5.*
+
+![Philadelphia City Hall climate fit with four planning dates from 2031 to 2046](evidence/preview-fit.png)
+
+*Climate fit · The City Hall sample scores how often two models meet
+example limits. The score is separate from city ranks and gives no odds
+of safety.*
+
+![North Atlantic globe beside regional hazard cards showing a count of two storms](evidence/preview-hazards.png)
+
+*Hazards · Two major storm tracks crossed this 5° box in 1981–2020.
+Unknown means the sample lacks evidence.*
+
+## Credits and reuse
+
+- US aerial views use [USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer).
+  Terrain comes from [Mapzen via AWS](https://registry.opendata.aws/terrain-tiles/).
+  Ocean outlines and preview places come from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
+- The satellite layer and archived Venice overlay use Sentinel-2 cloudless –
+  [https://s2maps.eu](https://s2maps.eu/) by EOX IT Services GmbH
+  (Contains modified Copernicus Sentinel data 2020).
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+  Search data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- Climate summaries and fit use [Open-Meteo](https://open-meteo.com/en/docs/climate-api)
+  under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+  EC-Earth consortium and MRI Japan. Air forecasts use CAMS Global via
+  Open-Meteo. Station trends come from NOAA CO-OPS.
+- Preview globe imagery uses [NASA Earth Observatory Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)
+  (August 2004) with added shading. Coast tests use NOAA ETOPO 2022.
+  Storm counts use [NOAA IBTrACS](https://doi.org/10.25921/82ty-9e16).
+  NOAA does not endorse this project.
+- Preview city values are sampled and rounded from the
+  [World Bank Climate Change Knowledge Portal](https://registry.opendata.aws/wbg-cckp/)
+  (28 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+  Thanks to WCRP, its Working Group on Coupled Modelling, CMIP6 modelling
+  groups, the Earth System Grid Federation and their funders.
