@@ -1,0 +1,82 @@
+name: Climate Atlas
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: ./node_modules/.bin/playwright install --with-deps chromium --no-shell
+      - run: npm test
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+    concurrency:
+      group: climate-pages-production
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      SITE: ${{ vars.CLOUDFLARE_PAGES_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: node ci/static.mjs
+      - name: Reject superseded releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$current" = "$GITHUB_SHA" || { echo "::error::main has moved"; exit 1; }
+      - name: Check configuration and upload only public
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ ! "$PROJECT" =~ ^[a-z0-9-]+$ || ! "$SITE" =~ ^https://[a-z0-9-]+\.pages\.dev$ ||
+                ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ || -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Pages not configured. See PAGES.md."
+            exit 1
+          fi
+          curl -fsS --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT" |
+            jq -se --arg url "$SITE" 'length == 1 and (.[0] | .success and (.result.production_branch == "main") and
+              (.result.source == null) and ("https://" + .result.subdomain == $url))' >/dev/null ||
+            { echo "::error::Check Direct Upload project, permissions, main and URL"; exit 1; }
+          ./node_modules/.bin/wrangler pages deploy public --project-name="$PROJECT" --branch=main --commit-hash="$GITHUB_SHA"
+      - name: Verify live content
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 10 "$SITE/?v=$GITHUB_SHA" | cmp -s public/index.html - &&
+               curl -fsS --max-time 10 "$SITE/app.mjs?v=$GITHUB_SHA" | cmp -s public/app.mjs -; then
+              echo "Verified $SITE"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Production content mismatch. See rollback in PAGES.md."
+          exit 1
