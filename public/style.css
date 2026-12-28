@@ -2,6 +2,7 @@
 :root{font:15px/1.45 system-ui,sans-serif;color:#122f39;background:#f2f5f3;--sea:#006e69;--line:#dce5e2;--muted:#50686c}
 body,h1,h2,h3,p{margin:0}
 .wrap{width:min(1320px,94%);margin:auto}
+main + p.wrap{padding:16px 0;text-align:center}
 header{background:#102f38;color:white}
 header .wrap,nav,h1,.bar,.legend,.actions,.ends,.modes,#places,form{display:flex;align-items:center;gap:10px}
 header .wrap,.bar,.ends{justify-content:space-between}

@@ -76,6 +76,28 @@ async function check(width, height, touch) {
     await at('#query').waitFor()
     if (!touch || !globe) await shows('h1', 'Climate Atlas')
     await at('#water').waitFor()
+    const credit = page.getByText('Created by shellraiser · GitHub', {exact: true})
+    assert.equal(await credit.count(), 1)
+    const link = page.getByRole('link', {name: 'Climate Atlas on GitHub', exact: true})
+    assert.equal(await link.textContent(), 'GitHub')
+    assert.equal(await link.getAttribute('href'), 'https://github.com/shellraiser/climate-atlas')
+    assert.equal(await link.getAttribute('target'), '_blank')
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
+    await link.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    assert(await link.evaluate(a => a === document.activeElement))
+    await credit.scrollIntoViewIfNeeded()
+    assert(await credit.evaluate(p => {
+      const text = document.createRange()
+      text.selectNodeContents(p)
+      const r = text.getBoundingClientRect()
+      const a = p.querySelector('a').getBoundingClientRect()
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+        (p.closest('footer') || r.top >= document.querySelector('main').getBoundingClientRect().bottom) &&
+        document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2) === p.querySelector('a')
+    }), 'Credit clipped or obscured')
+    await page.evaluate(() => scrollTo(0, 0))
     if (globe) {
       await shows('#coastKey', 'New coast')
       await press('#rank')
